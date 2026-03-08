@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Color Mix Lab 🧪</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 99vh;
+    background: linear-gradient(160deg, #0d0f1a 0%, #131629 40%, #0f1520 100%);
+    color: #e0e8f0;
+    font-family: 'Nunito', 'Segoe UI', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 16px;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Background blobs */
+  body::before, body::after {
+    content: '';
+    position: fixed;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+  }
+  body::before {
+    top: -100px; right: -100px;
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, #4d8eff08, transparent 70%);
+  }
+  body::after {
+    bottom: -80px; left: -80px;
+    width: 250px; height: 250px;
+    background: radial-gradient(circle, #2dd4a008, transparent 70%);
+  }
+
+  .game-container {
+    width: 100%;
+    max-width: 540px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  .header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .title {
+    font-size: 26px;
+    font-weight: 900;
+    background: linear-gradient(90deg, #ff4d6a, #4d8eff, #2dd4a0);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -0.5px;
+  }
+  .level-label {
+    font-size: 13px;
+    color: #667788;
+    margin-top: 2px;
+    font-weight: 600;
+  }
+  .score-box {
+    background: #1a1e2e;
+    border-radius: 12px;
+    padding: 8px 16px;
+    border: 1px solid #2a2e3e;
+  }
+  .score-box span:first-child { font-size: 13px; color: #667788; }
+  .score-box .score-num {
+    font-size: 20px;
+    font-weight: 900;
+    color: #ffd700;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* Round dots */
+  .round-dots {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 20px;
+  }
+  .round-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #2a2e3e;
+    border: 2px solid transparent;
+    transition: all 0.3s ease;
+  }
+  .round-dot.done { background: #2dd4a0; }
+  .round-dot.current { background: #4d8eff; border-color: #4d8eff; }
+
+  /* Cards */
+  .card {
+    background: linear-gradient(135deg, #1a1e2e, #1e2235);
+    border-radius: 20px;
+    padding: 18px 24px;
+    width: 100%;
+    border: 1px solid #2a2e3e;
+    box-shadow: 0 4px 24px #00000033;
+    margin-bottom: 20px;
+  }
+  .card-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #667788;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 12px;
+  }
+
+  /* Target values */
+  .target-values {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .target-chip {
+    border-radius: 12px;
+    padding: 10px 20px;
+    text-align: center;
+    min-width: 80px;
+  }
+  .target-chip .dim-letter { font-size: 14px; font-weight: 700; }
+  .target-chip .dim-value {
+    font-size: 28px;
+    font-weight: 900;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* Beaker area */
+  .beaker-area {
+    display: flex;
+    gap: 24px;
+    width: 100%;
+    margin-bottom: 20px;
+    align-items: center;
+    transition: transform 0.3s ease;
+  }
+  .beaker-area.shake {
+    animation: shake 0.4s ease;
+  }
+  .beaker-wrap {
+    width: 100px; height: 130px;
+    flex-shrink: 0;
+    transition: filter 0.3s ease;
+  }
+  .beaker-wrap.complete {
+    animation: float 2s ease infinite;
+    filter: drop-shadow(0 0 20px #a0ffcf55);
+  }
+  .beaker-wrap svg { width: 100%; height: 100%; }
+  .progress-area { flex: 1; }
+
+  /* Progress bars */
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .progress-dim-label {
+    font-weight: 800;
+    font-size: 15px;
+    width: 18px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .progress-track {
+    flex: 1;
+    height: 28px;
+    border-radius: 14px;
+    overflow: hidden;
+    position: relative;
+    border: 2px solid transparent;
+    transition: border-color 0.3s ease;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 14px;
+    transition: width 0.4s ease;
+    position: relative;
+  }
+  .progress-marker {
+    position: absolute;
+    right: 0; top: 0; bottom: 0;
+    width: 3px;
+    border-radius: 2px;
+  }
+  .progress-nums {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 14px;
+    min-width: 58px;
+    text-align: right;
+  }
+
+  /* Encouragement */
+  .encouragement {
+    font-size: 22px;
+    font-weight: 900;
+    color: #a0ffcf;
+    margin-bottom: 12px;
+    text-shadow: 0 0 20px #a0ffcf44;
+    animation: slideUp 0.4s ease;
+  }
+
+  /* Potions grid */
+  .potions-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+  }
+  .potion-btn {
+    background: linear-gradient(135deg, #1a1e2e, #141825);
+    border: 2px solid #2a2e3e;
+    border-radius: 16px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 90px;
+    position: relative;
+    color: #e0e8f0;
+    font-family: 'Nunito', sans-serif;
+  }
+  .potion-btn:hover:not(.disabled) {
+    transform: scale(1.05);
+    border-color: #4a4e5e;
+  }
+  .potion-btn.selected {
+    transform: scale(1.05);
+  }
+  .potion-btn.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .potion-btn.selected.disabled { opacity: 1; }
+  .potion-check {
+    position: absolute;
+    top: 6px; right: 8px;
+    font-size: 14px;
+    font-weight: 800;
+  }
+  .potion-values {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .potion-val {
+    font-size: 13px;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+    padding: 2px 6px;
+    border-radius: 6px;
+  }
+
+  /* Action buttons */
+  .actions {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+    margin-top: 16px;
+  }
+  .btn {
+    flex: 1;
+    padding: 14px;
+    font-size: 15px;
+    font-weight: 700;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: 'Nunito', sans-serif;
+    border: none;
+  }
+  .btn-undo {
+    background: #1a1e2e;
+    color: #ffb86b;
+    border: 1px solid #2a2e3e;
+  }
+  .btn-reset {
+    background: #1a1e2e;
+    color: #ff6b8a;
+    border: 1px solid #2a2e3e;
+  }
+  .btn-undo:disabled, .btn-reset:disabled {
+    color: #334;
+    cursor: not-allowed;
+  }
+  .btn-next {
+    flex: 1;
+    padding: 16px;
+    font-size: 17px;
+    font-weight: 800;
+    background: linear-gradient(135deg, #2dd4a0, #28c090);
+    color: #0d0f1a;
+    border-radius: 14px;
+    cursor: pointer;
+    font-family: 'Nunito', sans-serif;
+    border: none;
+    box-shadow: 0 4px 20px #2dd4a044;
+    animation: pulse 1s ease infinite alternate;
+  }
+
+  /* Tip / warning */
+  .tip {
+    margin-top: 16px;
+    font-size: 13px;
+    color: #556677;
+    text-align: center;
+    font-style: italic;
+    animation: slideUp 0.5s ease;
+  }
+  .warning {
+    margin-top: 12px;
+    font-size: 14px;
+    color: #ff6b8a;
+    text-align: center;
+    font-weight: 600;
+    animation: slideUp 0.3s ease;
+  }
+
+  /* Overlays */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.75);
+  }
+  .overlay-box {
+    animation: levelUpPop 0.6s ease forwards;
+    background: linear-gradient(135deg, #1a1e2e, #252a3e);
+    border-radius: 24px;
+    padding: 40px 50px;
+    text-align: center;
+  }
+  .overlay-box.level-up { border: 2px solid #a0ffcf44; box-shadow: 0 0 60px #a0ffcf22; }
+  .overlay-box.game-done { border: 2px solid #ffd70044; box-shadow: 0 0 60px #ffd70022; }
+  .overlay-icon { font-size: 48px; margin-bottom: 8px; }
+  .overlay-title { font-size: 28px; font-weight: 900; }
+  .overlay-sub { font-size: 18px; color: #8899bb; margin-top: 8px; }
+  .btn-play-again {
+    margin-top: 16px;
+    padding: 12px 32px;
+    font-size: 16px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #ffd700, #ffaa00);
+    color: #1a1e2e;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    font-family: 'Nunito', sans-serif;
+  }
+  .hidden { display: none !important; }
+
+  /* Confetti */
+  .confetti-container {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 999;
+  }
+  .confetti-piece {
+    position: absolute;
+    top: -20px;
+    border-radius: 2px;
+    animation: confettiFall 2s ease-out forwards;
+  }
+
+  /* Animations */
+  @keyframes confettiFall {
+    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+  }
+  @keyframes pulse { from { opacity: 0.85; } to { opacity: 1; } }
+  @keyframes slideUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  @keyframes levelUpPop {
+    0% { transform: scale(0.5); opacity: 0; }
+    50% { transform: scale(1.15); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  @media (max-width: 400px) {
+    .title { font-size: 20px; }
+    .potion-btn { min-width: 78px; padding: 10px 10px; }
+    .target-chip { min-width: 65px; padding: 8px 14px; }
+    .target-chip .dim-value { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="game-container" id="game">
+
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <div class="title">🧪 Color Mix Lab</div>
+      <div class="level-label" id="levelLabel">Lv.1 — Apprentice</div>
+    </div>
+    <div class="score-box">
+      <span>Score </span>
+      <span class="score-num" id="scoreNum">0</span>
+    </div>
+  </div>
+
+  <!-- Round dots -->
+  <div class="round-dots" id="roundDots"></div>
+
+  <!-- Target card -->
+  <div class="card">
+    <div class="card-label">🎯 Target Formula</div>
+    <div class="target-values" id="targetValues"></div>
+  </div>
+
+  <!-- Beaker + progress -->
+  <div class="beaker-area" id="beakerArea">
+    <div class="beaker-wrap" id="beakerWrap">
+      <svg viewBox="0 0 100 120" id="beakerSvg">
+        <defs>
+          <clipPath id="beakerClip">
+            <path d="M20,30 L15,100 Q15,110 25,110 L75,110 Q85,110 85,100 L80,30 Z"/>
+          </clipPath>
+          <linearGradient id="liquidGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" id="liqStop1" stop-color="#4d8eff" stop-opacity="0.7"/>
+            <stop offset="100%" id="liqStop2" stop-color="#4d8eff" stop-opacity="0.95"/>
+          </linearGradient>
+          <linearGradient id="glassGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.15"/>
+            <stop offset="50%" stop-color="#ffffff" stop-opacity="0.02"/>
+            <stop offset="100%" stop-color="#ffffff" stop-opacity="0.1"/>
+          </linearGradient>
+        </defs>
+        <g clip-path="url(#beakerClip)">
+          <rect id="liquidRect" x="10" y="110" width="80" height="0" fill="url(#liquidGrad)"/>
+          <g id="bubbles"></g>
+        </g>
+        <path d="M20,30 L15,100 Q15,110 25,110 L75,110 Q85,110 85,100 L80,30"
+          fill="none" stroke="#8899aa" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M20,30 L18,25 L82,25 L80,30" fill="none" stroke="#8899aa" stroke-width="2.5"/>
+        <path d="M22,32 L18,100 Q18,108 26,108 L74,108 Q82,108 82,100 L78,32 Z" fill="url(#glassGrad)"/>
+        <ellipse cx="50" cy="25" rx="32" ry="3" fill="none" stroke="#aabbcc" stroke-width="1" opacity="0.5"/>
+        <text id="beakerCheck" x="50" y="70" text-anchor="middle" font-size="20" fill="#fff" font-weight="bold" class="hidden">✓</text>
+      </svg>
+    </div>
+    <div class="progress-area">
+      <div class="card-label">Current Mix</div>
+      <div id="progressBars"></div>
+    </div>
+  </div>
+
+  <!-- Encouragement -->
+  <div class="encouragement hidden" id="encouragement"></div>
+
+  <!-- Potions -->
+  <div class="card">
+    <div class="card-label">🧴 Pick Potions</div>
+    <div class="potions-grid" id="potionsGrid"></div>
+  </div>
+
+  <!-- Actions -->
+  <div class="actions" id="actions"></div>
+
+  <!-- Tip / Warning -->
+  <div id="feedback"></div>
+</div>
+
+<!-- Overlays -->
+<div class="overlay hidden" id="levelUpOverlay">
+  <div class="overlay-box level-up">
+    <div class="overlay-icon">🧪</div>
+    <div class="overlay-title" style="color:#a0ffcf">Level Up!</div>
+    <div class="overlay-sub" id="levelUpName"></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="gameOverOverlay">
+  <div class="overlay-box game-done">
+    <div class="overlay-icon" style="font-size:56px">🏆</div>
+    <div class="overlay-title" style="color:#ffd700">Potion Master!</div>
+    <div class="overlay-sub" id="finalScore"></div>
+    <button class="btn-play-again" onclick="restartGame()">Play Again</button>
+  </div>
+</div>
+
+<!-- Confetti container -->
+<div class="confetti-container hidden" id="confettiContainer"></div>
+
+<script>
+// ─── CONFIG ───
+const LEVELS = [
+  { name:"Apprentice", dims:["R","G"], targetRange:[3,6], potionCount:4, potionMax:4 },
+  { name:"Junior Chemist", dims:["R","G","B"], targetRange:[3,7], potionCount:5, potionMax:4 },
+  { name:"Lab Scientist", dims:["R","G","B"], targetRange:[5,10], potionCount:6, potionMax:5 },
+  { name:"Mad Professor", dims:["R","G","B"], targetRange:[8,14], potionCount:7, potionMax:6 },
+  { name:"Potion Master", dims:["R","G","B"], targetRange:[10,18], potionCount:8, potionMax:7 },
+];
+
+const DIM_COLORS = {
+  R: { bar:"#ff4d6a", bg:"#ff4d6a22", label:"#ff2247", glow:"#ff4d6a88" },
+  G: { bar:"#2dd4a0", bg:"#2dd4a022", label:"#0fbe88", glow:"#2dd4a088" },
+  B: { bar:"#4d8eff", bg:"#4d8eff22", label:"#2b6ff2", glow:"#4d8eff88" },
+};
+
+const BOTTLE_COLORS = ["#ff6b8a","#6bdfb8","#6ba3ff","#ffb86b","#c06bff","#ff6bd4","#6bfff2","#ffe06b"];
+const CHEERS = ["Amazing! 🎉","You're a genius! 🧠","Perfect mix! ✨","Brilliant scientist! 🔬","Incredible! 🌟","Fantastic! 💫"];
+
+// ─── STATE ───
+let level = 0, score = 0, roundsInLevel = 0;
+let round = null;       // { target, potions }
+let selected = [];      // indices of selected potions
+let complete = false;
+
+// ─── HELPERS ───
+const randInt = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+const $ = id => document.getElementById(id);
+
+function generateRound(lv) {
+  const cfg = LEVELS[lv];
+  const target = {};
+  cfg.dims.forEach(d => target[d] = randInt(cfg.targetRange[0], cfg.targetRange[1]));
+
+  const solSize = randInt(2, Math.min(3, cfg.potionCount-1));
+  const solPotions = [];
+  for (let i = 0; i < solSize; i++) {
+    const p = {};
+    cfg.dims.forEach(d => {
+      if (i < solSize-1) {
+        p[d] = randInt(0, Math.min(target[d], cfg.potionMax));
+      } else {
+        const cur = solPotions.reduce((s,x) => s + (x[d]||0), 0);
+        p[d] = target[d] - cur;
+      }
+    });
+    solPotions.push(p);
+  }
+
+  const last = solPotions[solSize-1];
+  if (!cfg.dims.every(d => last[d] >= 0 && last[d] <= cfg.potionMax+2)) {
+    return generateRound(lv);
+  }
+
+  const potions = [...solPotions];
+  while (potions.length < cfg.potionCount) {
+    const p = {};
+    cfg.dims.forEach(d => p[d] = randInt(0, cfg.potionMax));
+    potions.push(p);
+  }
+
+  for (let i = potions.length-1; i > 0; i--) {
+    const j = randInt(0,i);
+    [potions[i], potions[j]] = [potions[j], potions[i]];
+  }
+
+  return { target, potions };
+}
+
+// ─── BEAKER ───
+function initBubbles() {
+  const g = $("bubbles");
+  g.innerHTML = "";
+  for (let i = 0; i < 8; i++) {
+    const cx = 30 + Math.random()*40;
+    const r = 2 + Math.random()*3;
+    const dur = 1.5 + Math.random();
+    const delay = Math.random()*2;
+    const c = document.createElementNS("http://www.w3.org/2000/svg","circle");
+    c.setAttribute("cx", cx);
+    c.setAttribute("r", r);
+    c.setAttribute("fill","#4d8eff");
+    c.setAttribute("opacity","0.4");
+    c.innerHTML = `
+      <animate attributeName="cy" from="110" to="30" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.4;0.1;0.4" dur="${dur}s" begin="${delay}s" repeatCount="indefinite"/>
+    `;
+    g.appendChild(c);
+  }
+}
+
+function updateBeaker(fillPct, isComplete, isOver) {
+  const h = fillPct * 0.8;
+  const rect = $("liquidRect");
+  rect.setAttribute("y", 110 - h);
+  rect.setAttribute("height", h + 5);
+
+  const color = isOver ? "#ff4d6a" : isComplete ? "#a0ffcf" : `hsl(${180+fillPct*1.2},70%,60%)`;
+  $("liqStop1").setAttribute("stop-color", color);
+  $("liqStop2").setAttribute("stop-color", color);
+
+  // Update bubble colors
+  $("bubbles").querySelectorAll("circle").forEach(c => c.setAttribute("fill", color));
+
+  const wrap = $("beakerWrap");
+  wrap.classList.toggle("complete", isComplete);
+  $("beakerCheck").classList.toggle("hidden", !isComplete);
+}
+
+// ─── RENDER ───
+function render() {
+  const cfg = LEVELS[level];
+  const dims = cfg.dims;
+
+  $("levelLabel").textContent = `Lv.${level+1} — ${cfg.name}`;
+  $("scoreNum").textContent = score;
+
+  // Round dots
+  let dotsHTML = "";
+  for (let i = 0; i < 3; i++) {
+    const cls = i < roundsInLevel ? "round-dot done" : i === roundsInLevel ? "round-dot current" : "round-dot";
+    dotsHTML += `<div class="${cls}"></div>`;
+  }
+  $("roundDots").innerHTML = dotsHTML;
+
+  // Target
+  let targetHTML = "";
+  dims.forEach(d => {
+    const c = DIM_COLORS[d];
+    targetHTML += `<div class="target-chip" style="background:${c.bg};border:1px solid ${c.bar}33">
+      <div class="dim-letter" style="color:${c.label}">${d}</div>
+      <div class="dim-value" style="color:${c.bar}">${round.target[d]}</div>
+    </div>`;
+  });
+  $("targetValues").innerHTML = targetHTML;
+
+  // Compute current mix
+  const mix = {};
+  dims.forEach(d => { mix[d] = selected.reduce((s,idx) => s + (round.potions[idx][d]||0), 0); });
+  complete = dims.every(d => mix[d] === round.target[d]) && selected.length > 0;
+  const isOver = dims.some(d => mix[d] > round.target[d]);
+
+  // Progress bars
+  let progHTML = "";
+  dims.forEach(d => {
+    const c = DIM_COLORS[d];
+    const cur = mix[d], tgt = round.target[d];
+    const pct = Math.min((cur/tgt)*100, 100);
+    const exact = cur === tgt;
+    const over = cur > tgt;
+    const borderCol = over ? "#ff4d6a" : exact ? c.bar : "transparent";
+    const barBg = over ? `linear-gradient(90deg,${c.bar},#ff4d6a)` : `linear-gradient(90deg,${c.bar}aa,${c.bar})`;
+    const shadow = exact ? `0 0 12px ${c.glow}` : "none";
+    const numCol = over ? "#ff4d6a" : exact ? "#a0ffcf" : "#8899bb";
+    const marker = exact ? "#fff" : c.bar+"44";
+    const suffix = exact ? " ✓" : over ? " !" : "";
+
+    progHTML += `<div class="progress-row">
+      <span class="progress-dim-label" style="color:${c.label}">${d}</span>
+      <div class="progress-track" style="background:${c.bg};border-color:${borderCol}">
+        <div class="progress-fill" style="width:${pct}%;background:${barBg};box-shadow:${shadow}"></div>
+        <div class="progress-marker" style="background:${marker}"></div>
+      </div>
+      <span class="progress-nums" style="color:${numCol}">${cur}/${tgt}${suffix}</span>
+    </div>`;
+  });
+  $("progressBars").innerHTML = progHTML;
+
+  // Beaker
+  const totalTgt = dims.reduce((s,d) => s + round.target[d], 0);
+  const totalCur = dims.reduce((s,d) => s + mix[d], 0);
+  const fillPct = totalTgt > 0 ? Math.min((totalCur/totalTgt)*100, 100) : 0;
+  updateBeaker(fillPct, complete, isOver);
+
+  // Potions
+  let potHTML = "";
+  round.potions.forEach((p, idx) => {
+    const sel = selected.includes(idx);
+    const col = BOTTLE_COLORS[idx % BOTTLE_COLORS.length];
+    const disClass = (complete && !sel) ? " disabled" : "";
+    const selClass = sel ? " selected" : "";
+    const bg = sel ? `linear-gradient(135deg,${col}30,${col}15)` : "";
+    const border = sel ? `2px solid ${col}` : "";
+    const shadow = sel ? `0 4px 20px ${col}44` : "";
+    const potionFill = sel ? col : col+"66";
+
+    let valsHTML = "";
+    dims.forEach(d => {
+      const dc = DIM_COLORS[d];
+      valsHTML += `<span class="potion-val" style="color:${dc.label};background:${dc.bg}">${d}${p[d]}</span>`;
+    });
+
+    potHTML += `<button class="potion-btn${selClass}${disClass}" onclick="togglePotion(${idx})"
+      style="${bg ? 'background:'+bg+';' : ''}${border ? 'border:'+border+';' : ''}${shadow ? 'box-shadow:'+shadow+';' : ''}">
+      ${sel ? '<div class="potion-check" style="color:'+col+'">✓</div>' : ''}
+      <svg viewBox="0 0 30 40" style="width:30px;height:40px">
+        <path d="M10,12 L8,32 Q8,36 12,36 L18,36 Q22,36 22,32 L20,12 Z" fill="${potionFill}"/>
+        <path d="M10,12 L9,10 L21,10 L20,12 Z" fill="${potionFill}"/>
+        <rect x="12" y="6" width="6" height="5" rx="1" fill="#667"/>
+      </svg>
+      <div class="potion-values">${valsHTML}</div>
+    </button>`;
+  });
+  $("potionsGrid").innerHTML = potHTML;
+
+  // Actions
+  let actHTML = "";
+  if (complete) {
+    actHTML = `<button class="btn btn-next" onclick="nextRound()">Next Round →</button>`;
+  } else {
+    const dis = selected.length === 0 ? "disabled" : "";
+    actHTML = `<button class="btn btn-undo" ${dis} onclick="undoLast()">↩ Undo</button>
+               <button class="btn btn-reset" ${dis} onclick="resetMix()">✕ Reset</button>`;
+  }
+  $("actions").innerHTML = actHTML;
+
+  // Feedback
+  let fb = "";
+  if (selected.length === 0 && !complete) {
+    fb = `<div class="tip">Tap potions to add them to the beaker. Match the target formula!</div>`;
+  } else if (isOver) {
+    fb = `<div class="warning">Too much! Remove a potion or reset 🔄</div>`;
+  }
+  $("feedback").innerHTML = fb;
+}
+
+// ─── ACTIONS ───
+function togglePotion(idx) {
+  if (complete) return;
+  if (selected.includes(idx)) {
+    selected = selected.filter(i => i !== idx);
+  } else {
+    selected.push(idx);
+  }
+
+  // Check overfill for shake
+  const cfg = LEVELS[level];
+  const mix = {};
+  cfg.dims.forEach(d => { mix[d] = selected.reduce((s,i) => s + (round.potions[i][d]||0), 0); });
+  const isOver = cfg.dims.some(d => mix[d] > round.target[d]);
+  if (isOver) {
+    $("beakerArea").classList.add("shake");
+    setTimeout(() => $("beakerArea").classList.remove("shake"), 400);
+  }
+
+  render();
+
+  // Check win
+  const won = cfg.dims.every(d => mix[d] === round.target[d]) && selected.length > 0;
+  if (won) {
+    score += (level+1)*10;
+    showEncouragement();
+    spawnConfetti();
+  }
+}
+
+function undoLast() { selected.pop(); render(); }
+function resetMix() { selected = []; render(); }
+
+function nextRound() {
+  $("encouragement").classList.add("hidden");
+  roundsInLevel++;
+  if (roundsInLevel >= 3 && level < LEVELS.length-1) {
+    // Level up
+    $("levelUpName").textContent = LEVELS[level+1].name;
+    $("levelUpOverlay").classList.remove("hidden");
+    setTimeout(() => {
+      $("levelUpOverlay").classList.add("hidden");
+      level++;
+      roundsInLevel = 0;
+      round = generateRound(level);
+      selected = [];
+      complete = false;
+      render();
+    }, 1800);
+  } else if (roundsInLevel >= 3 && level === LEVELS.length-1) {
+    $("finalScore").textContent = `Final Score: ${score}`;
+    $("gameOverOverlay").classList.remove("hidden");
+  } else {
+    round = generateRound(level);
+    selected = [];
+    complete = false;
+    render();
+  }
+}
+
+function restartGame() {
+  level = 0; score = 0; roundsInLevel = 0;
+  selected = []; complete = false;
+  round = generateRound(0);
+  $("gameOverOverlay").classList.add("hidden");
+  $("levelUpOverlay").classList.add("hidden");
+  $("encouragement").classList.add("hidden");
+  render();
+}
+
+function showEncouragement() {
+  const el = $("encouragement");
+  el.textContent = CHEERS[randInt(0, CHEERS.length-1)];
+  el.classList.remove("hidden");
+}
+
+function spawnConfetti() {
+  const container = $("confettiContainer");
+  container.classList.remove("hidden");
+  container.innerHTML = "";
+  const colors = ["#ff4d6a","#2dd4a0","#4d8eff","#ffb86b","#c06bff","#ffe06b"];
+  for (let i = 0; i < 40; i++) {
+    const piece = document.createElement("div");
+    piece.className = "confetti-piece";
+    piece.style.left = Math.random()*100 + "%";
+    piece.style.width = (6+Math.random()*8) + "px";
+    piece.style.height = (4+Math.random()*5) + "px";
+    piece.style.background = colors[i%colors.length];
+    piece.style.animationDelay = (Math.random()*0.5) + "s";
+    piece.style.transform = `rotate(${Math.random()*360}deg)`;
+    container.appendChild(piece);
+  }
+  setTimeout(() => { container.classList.add("hidden"); container.innerHTML = ""; }, 2500);
+}
+
+// ─── INIT ───
+function init() {
+  round = generateRound(0);
+  initBubbles();
+  render();
+}
+
+init();
+</script>
+</body>
+</html>
